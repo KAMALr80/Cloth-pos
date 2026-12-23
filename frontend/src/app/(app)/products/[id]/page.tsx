@@ -112,7 +112,7 @@ function Editor({ p }: { p?: Product }) {
             <Field label="GST"><Select value={f.tax_mode === "apparel" ? "apparel" : String(f.tax_rate)} onChange={(e) => setF({ ...f, tax_mode: e.target.value === "apparel" ? "apparel" : "fixed", tax_rate: e.target.value === "apparel" ? 5 : +e.target.value })}><option value="apparel">{t("Clothes: by price")}</option>{[0, 5, 12, 18].concat([0, 5, 12, 18].includes(+f.tax_rate) ? [] : [+f.tax_rate]).map((x) => <option key={x} value={x}>{x}%</option>)}</Select></Field>
             <div className="flex items-end gap-3">
               <button type="button" onClick={() => pic.current?.click()} className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-dashed border-[#9aa8c2] px-3 font-medium text-indigo hover:bg-wash"><ImagePlus className="size-5 shrink-0" /><span className="truncate">{image ? image.name : p?.image ? t("Change photo") : t("Add photo")}</span></button>
-              <input ref={pic} type="file" accept="image/*" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) shrink(x).then(setImage, () => toast.error(t("This photo could not be read. Try a JPG or PNG."))); }} />
+              <input ref={pic} type="file" accept="image/*" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (!x) return; setBusy(true); shrink(x).then(setImage, () => toast.error(t("This photo could not be read. Try a JPG or PNG."))).finally(() => setBusy(false)); }} />
             </div>
             <Field label={t("Description")} className="sm:col-span-2 lg:col-span-4"><Area rows={2} maxLength={2000} value={f.description} onChange={(e) => put("description", e.target.value)} /></Field>
           </div>

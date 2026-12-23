@@ -71,7 +71,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      {d.days && <Fortnight days={d.days} />}
+      {d.days && d.days.length > 0 && <Fortnight days={d.days} />}
 
       <div className="mt-4 grid gap-4 md:mt-5 md:grid-cols-2 md:gap-5">
         <Panel flush title={t("Latest bills")} action={<More href="/bills" />}>

@@ -26,7 +26,7 @@ const WAY: Record<string, [string, string]> = { cash: ["Cash", "#236b44"], upi: 
 export default function HomePage() {
   const t = useT();
   const lang = useLang((s) => s.lang);
-  const { user, shift, senior } = useSession();
+  const { user, shift, senior, can } = useSession();
   const h = useQuery({ queryKey: ["home"], queryFn: () => api<Home>("/home"), refetchInterval: 60_000 });
   useEffect(() => { document.title = "Thaan POS"; }, []);
   if (h.isPending) return <Loading />;
@@ -36,8 +36,8 @@ export default function HomePage() {
   const taken = d.methods.reduce((a, m) => a + m.amount, 0);
   const now = new Date();
   const links = [
-    { href: "/customers", label: "Customers", icon: UserRound, show: true }, { href: "/alterations", label: "Alterations", icon: Scissors, show: true },
-    { href: "/purchases/new", label: "Add purchase", icon: PackagePlus, show: senior }, { href: "/register", label: "Cash register", icon: Wallet, show: true },
+    { href: "/customers", label: "Customers", icon: UserRound, show: true }, { href: "/alterations", label: "Alterations", icon: Scissors, show: can("alterations") },
+    { href: "/purchases/new", label: "Add purchase", icon: PackagePlus, show: senior && can("purchases") }, { href: "/register", label: "Cash register", icon: Wallet, show: true },
   ].filter((x) => x.show);
 
   return (
@@ -87,7 +87,7 @@ export default function HomePage() {
           ))}</ul>
         </Panel>
         {d.top && d.top.length > 0 && (
-          <Panel flush title={t("Best sellers this week")} action={<More href="/reports?tab=items" />}>
+          <Panel flush title={t("Best sellers this week")} action={can("reports") ? <More href="/reports?tab=items" /> : undefined}>
             <ul className="divide-y divide-line">{d.top.map((p) => <li key={p.name} className="flex items-center gap-3 px-4 py-2.5"><Swatch colors={[p.color_hex]} weave={p.weave} className="size-10 shrink-0 rounded-sm ring-1 ring-black/10" /><span className="min-w-0 flex-1"><span className="block truncate font-medium">{p.name}</span><span className="num text-[0.95rem] text-soft">{t("{n} sold", { n: qty(p.qty) })}</span></span><span className="num font-semibold">{rs(p.total)}</span></li>)}</ul>
           </Panel>
         )}

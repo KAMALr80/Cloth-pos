@@ -8,7 +8,15 @@ export type Settings = {
   allow_negative_stock: boolean; cashier_max_discount: number; points_per_100: number; point_value: number; min_redeem_points: number; default_credit_limit: number;
 };
 export type Shift = { id: number; opened_at: string; opening_cash: number };
-export type Me = { user: User; settings: Settings; shift: Shift | null };
+export type Feature = "purchases" | "alterations" | "coupons" | "expenses" | "reports" | "import";
+export type SubState = "trial" | "active" | "grace" | "expired" | "pending" | "blocked";
+export type Subscription = {
+  code: string; state: SubState; plan_name: string | null; expires_on: string | null; days_left: number | null; features: Feature[]; max_staff: number | null; max_products: number | null;
+  block_reason: string | null; waiting: boolean; notice: string; support: { name: string; phone: string };
+};
+export type Plan = { id: number; name: string; tagline: string | null; price: number; days: number; features: Feature[]; max_staff: number | null; max_products: number | null; sort: number; is_popular: boolean; is_active: boolean; shops?: number };
+export type SubPayment = { id: number; ref: string; plan_name: string; amount: number; utr: string | null; method?: string; status: "pending" | "approved" | "rejected"; days: number | null; valid_until: string | null; reason: string | null; created_at: string };
+export type Me = { user: User; settings: Settings; shift: Shift | null; subscription: Subscription };
 export type Variant = {
   id: number; product_id: number; size: string; color: string; color_hex: string; sku: string; barcode: string;
   mrp: number; price: number; cost?: number; stock: number; reorder_level?: number;

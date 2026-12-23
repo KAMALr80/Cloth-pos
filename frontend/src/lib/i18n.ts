@@ -11,7 +11,7 @@ export function useT() {
   return (key: string, vars?: Record<string, string | number>) => {
     let s = (lang === "hi" && hi[key]) || key;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, String(v));
-    if (lang === "en" && vars) s = s.replace(/(^|\D)1 (bill|piece|customer|point|label|row|product|time)s\b/g, (_, a, w) => `${a}1 ${w}`);
+    if (lang === "en" && vars) s = s.replace(/(^|\D)1 (bill|piece|customer|point|label|row|product|time|day|login|shop)s\b/g, (_, a, w) => `${a}1 ${w}`);
     return s;
   };
 }

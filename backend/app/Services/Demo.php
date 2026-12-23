@@ -69,7 +69,7 @@ class Demo
             // Random passwords nobody knows: the owner sets real ones in Staff.
             $staff[] = User::create(['name' => $n, 'username' => $u, 'password' => Str::random(32), 'role' => $role, 'commission_pct' => $pct]);
         }
-        Settings::put(['shop_name' => 'Thaan Cloth House', 'tagline' => 'Demo shop', 'address' => 'Cloth Market, Ahmedabad, Gujarat', 'phone' => '90000 00000', 'invoice_prefix' => 'TCH']);
+        Settings::put(['tagline' => 'Demo shop', 'address' => 'Cloth Market, Ahmedabad, Gujarat', 'phone' => '90000 00000', 'invoice_prefix' => 'TCH']);
         auth()->setUser($owner);
         $end = Carbon::now();
         $start = $end->copy()->subDays(60)->setTime(9, 30);

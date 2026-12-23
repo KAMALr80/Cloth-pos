@@ -10,6 +10,7 @@ use App\Models\Variant;
 use App\Services\Counter;
 use App\Services\Ledger;
 use App\Services\Stock;
+use App\Services\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -94,6 +95,10 @@ class ProductController extends Controller
             throw ValidationException::withMessages(['style_code' => "Style code $code is already used."]);
         }
         $p = $id ? Product::findOrFail($id) : new Product;
+        $max = Tenancy::shop()->max_products;
+        if ($max && ($in['is_active'] ?? true) && ! ($p->exists && $p->is_active) && Product::where('is_active', true)->count() >= $max) {
+            throw ValidationException::withMessages(['name' => "Your plan allows $max products. Take one off sale, or choose a bigger plan."]);
+        }
         $p->fill(collect($in)->only(['name', 'gender', 'fabric', 'fit', 'season', 'weave', 'unit', 'hsn', 'tax_mode', 'tax_rate', 'description', 'is_active'])->all());
         $p->style_code = $code;
         $p->category_id = empty($in['category']) ? null : Category::firstOrCreate(['name' => trim($in['category'])])->id;

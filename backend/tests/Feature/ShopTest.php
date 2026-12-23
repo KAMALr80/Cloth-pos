@@ -12,13 +12,12 @@ use App\Services\Bill;
 use App\Services\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /** Runs on a real MySQL database (clothpos_test), the same engine as the shop. */
 class ShopTest extends TestCase
 {
-    use RefreshDatabase;
+    use OneShop, RefreshDatabase;
 
     private User $owner;
 
@@ -27,13 +26,14 @@ class ShopTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openShop();
         $this->owner = User::create(['name' => 'O', 'username' => 'o', 'password' => 'secret1', 'role' => 'owner']);
         $this->cashier = User::create(['name' => 'C', 'username' => 'c', 'password' => 'secret1', 'role' => 'cashier']);
     }
 
     private function as(User $u, bool $register = true): void
     {
-        Sanctum::actingAs($u);
+        $this->loginAs($u);
         if ($register && ! Shift::openFor($u->id)) {
             $this->postJson('/api/shift/open', ['opening_cash' => 1000])->assertOk();
         }
@@ -244,12 +244,13 @@ class ShopTest extends TestCase
         $this->getJson('/api/home')->assertOk()->assertJsonPath('today.bills', 1);
     }
 
-    public function test_setup_and_login(): void
+    public function test_login_needs_the_right_shop_and_password(): void
     {
-        $this->postJson('/api/setup', ['shop_name' => 'X', 'name' => 'A', 'username' => 'a', 'password' => 'secret1'])->assertForbidden();
         $this->getJson('/api/me')->assertUnauthorized();
-        $this->postJson('/api/login', ['username' => 'o', 'password' => 'bad'])->assertUnprocessable();
-        $token = $this->postJson('/api/login', ['username' => 'o', 'password' => 'secret1'])->assertOk()->getCookie('thaan_token', false)->getValue();
-        $this->withUnencryptedCookie('thaan_token', $token)->withCredentials()->getJson('/api/me')->assertOk()->assertJsonPath('user.username', 'o');
+        $this->postJson('/api/login', ['shop' => 'test-shop', 'username' => 'o', 'password' => 'bad'])->assertUnprocessable();
+        $this->postJson('/api/login', ['shop' => 'other', 'username' => 'o', 'password' => 'secret1'])->assertUnprocessable();
+        $token = $this->postJson('/api/login', ['shop' => 'Test-Shop', 'username' => 'o', 'password' => 'secret1'])->assertOk()->getCookie('thaan_token', false)->getValue();
+        $this->flushLogin();
+        $this->withCredentials()->withUnencryptedCookie('thaan_token', $token)->getJson('/api/me')->assertOk()->assertJsonPath('user.username', 'o');
     }
 }

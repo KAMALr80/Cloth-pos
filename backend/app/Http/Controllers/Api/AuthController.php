@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Platform\Setting;
+use App\Models\Platform\Shop;
 use App\Models\Shift;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
-use App\Services\Demo;
 use App\Services\Ledger;
 use App\Services\Settings;
+use App\Services\Subscriptions;
+use App\Services\Tenancy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -18,43 +21,53 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function boot()
+    /** For the login page. ?shop=code gives that shop's name. */
+    public function boot(Request $r)
     {
-        return response()->json(['setup' => ! User::exists(), 'shop_name' => Settings::get('shop_name')]);
+        $p = Setting::all();
+
+        return response()->json([
+            'brand' => $p['brand'], 'phone' => $p['phone'], 'signup_open' => $p['signup_open'], 'trial_days' => $p['trial_days'],
+            'shop_name' => $r->shop ? Shop::where('code', strtolower((string) $r->shop))->value('name') : null,
+        ]);
     }
 
-    /** First start: make the owner's login. Works only while there are no users. */
-    public function setup(Request $r)
+    /** A new shop: its own database, the owner's login and, if the admin allows one, a free trial. */
+    public function signup(Request $r)
     {
+        abort_unless(Setting::get('signup_open'), 403, 'New shops are added by our team. Please call us.');
         $in = $r->validate([
-            'shop_name' => 'required|string|max:80', 'name' => 'required|string|max:80',
-            'username' => 'required|alpha_dash|max:40', 'password' => 'required|string|min:6|max:100', 'demo' => 'boolean',
-        ]);
-        abort_if(User::exists(), 403, 'This shop is already set up.');
-        $user = DB::transaction(function () use ($in) {
-            $user = Demo::owner($in['username'], $in['password'], $in['name']);
-            if ($in['demo'] ?? false) {
-                Demo::fill();
-            }
-            Settings::put(['shop_name' => $in['shop_name']]);
+            'shop_name' => 'required|string|max:80', 'name' => 'required|string|max:80', 'phone' => ['required', 'regex:/^[6-9]\d{9}$/', Rule::unique(Shop::class)],
+            'city' => 'nullable|string|max:60', 'username' => 'required|alpha_dash|max:40', 'password' => 'required|string|min:6|max:100', 'demo' => 'boolean',
+        ], ['phone.regex' => 'Enter a 10-digit mobile number.', 'phone.unique' => 'A shop with this mobile number already exists. Log in, or call support.']);
+        // Each signup makes a database, so a script must not be able to make thousands.
+        if (RateLimiter::tooManyAttempts('signup', 30)) {
+            abort(429, 'Too many new shops right now. Please try again in an hour.');
+        }
+        RateLimiter::hit('signup', 3600);
+        $shop = Tenancy::create($in);
+        Subscriptions::log(null, $shop->id, 'new shop', "{$shop->name}, {$shop->phone}");
+        Tenancy::use($shop);
 
-            return $user;
-        });
-
-        return $this->enter($user);
+        return $this->enter(User::firstOrFail());
     }
 
     public function login(Request $r)
     {
-        $in = $r->validate(['username' => 'required|string|max:40', 'password' => 'required|string|max:100']);
-        $key = 'login:'.strtolower($in['username']);
+        $in = $r->validate(['shop' => 'required|string|max:40', 'username' => 'required|string|max:40', 'password' => 'required|string|max:100']);
+        $code = strtolower(trim($in['shop']));
+        $key = 'login:'.$code.':'.strtolower($in['username']);
         if (RateLimiter::tooManyAttempts($key, 8)) {
             throw ValidationException::withMessages(['username' => 'Too many tries. Wait '.RateLimiter::availableIn($key).' seconds.']);
         }
-        $user = User::where('username', $in['username'])->first();
+        $shop = Shop::where('code', $code)->first();
+        if ($shop) {
+            Tenancy::use($shop);
+        }
+        $user = $shop ? User::where('username', $in['username'])->first() : null;
         if (! $user || ! Hash::check($in['password'], $user->password) || ! $user->is_active) {
             RateLimiter::hit($key, 60);
-            throw ValidationException::withMessages(['username' => 'Wrong username or password.']);
+            throw ValidationException::withMessages(['username' => 'Wrong shop code, username or password.']);
         }
         RateLimiter::clear($key);
 
@@ -63,7 +76,7 @@ class AuthController extends Controller
 
     private function enter(User $user)
     {
-        $token = $user->createToken('web', ['*'], now()->addDays(14))->plainTextToken;
+        $token = Tenancy::shop()->id.':'.$user->createToken('web', ['*'], now()->addDays(14))->plainTextToken;
 
         return response()->json($this->profile($user))
             ->cookie(AppServiceProvider::COOKIE, $token, 14 * 24 * 60, '/', null, (bool) config('session.secure'), true, false, 'lax');
@@ -71,7 +84,7 @@ class AuthController extends Controller
 
     private function profile(User $user): array
     {
-        return ['user' => $user, 'settings' => Settings::all(), 'shift' => Shift::openFor($user->id)];
+        return ['user' => $user, 'settings' => Settings::all(), 'shift' => Shift::openFor($user->id), 'subscription' => Tenancy::shop()->summary()];
     }
 
     public function me(Request $r)
@@ -110,6 +123,9 @@ class AuthController extends Controller
             'point_value' => 'numeric|min:0.01|max:100', 'min_redeem_points' => 'integer|min:0', 'default_credit_limit' => 'numeric|min:0',
         ], ['gstin.regex' => 'This GSTIN is not in the right format.', 'upi_id.regex' => 'A UPI ID looks like name@bank.']);
         Settings::put($in);
+        if (isset($in['shop_name'])) {
+            Tenancy::shop()->update(['name' => $in['shop_name']]);
+        }
         Ledger::audit('settings');
 
         return response()->json(Settings::all());
@@ -131,6 +147,11 @@ class AuthController extends Controller
             unset($in['password']);
         }
         $user = $id ? User::findOrFail($id) : new User;
+        $max = Tenancy::shop()->max_staff;
+        $active = $in['is_active'] ?? true;
+        if ($max && $active && ! ($user->exists && $user->is_active) && User::where('is_active', true)->count() >= $max) {
+            throw ValidationException::withMessages(['name' => "Your plan allows $max logins. Block one, or choose a bigger plan."]);
+        }
         if ($id === $r->user()->id && ($in['role'] !== 'owner' || ! ($in['is_active'] ?? true))) {
             throw ValidationException::withMessages(['role' => 'You cannot remove your own owner access.']);
         }

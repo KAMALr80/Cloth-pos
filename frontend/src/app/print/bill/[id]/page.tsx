@@ -22,7 +22,7 @@ function Print() {
   useEffect(() => {
     if (!shop || !sale) return;
     let on = true;
-    (sale.due > 0 && shop.upi_id ? QR.toDataURL(`upi://pay?pa=${encodeURIComponent(shop.upi_id)}&pn=${encodeURIComponent(shop.shop_name)}&am=${sale.due.toFixed(2)}&cu=INR`, { margin: 0, width: 240 }) : Promise.resolve("")).then((x) => on && setQr(x));
+    (sale.due > 0 && shop.upi_id ? QR.toDataURL(`upi://pay?pa=${shop.upi_id}&pn=${encodeURIComponent(shop.shop_name)}&am=${sale.due.toFixed(2)}&cu=INR`, { margin: 0, width: 240 }) : Promise.resolve("")).then((x) => on && setQr(x));
     return () => { on = false; };
   }, [shop, sale]);
   useEffect(() => { if (auto && qr !== null) document.fonts.ready.then(() => setTimeout(() => window.print(), 150)); }, [auto, qr]);

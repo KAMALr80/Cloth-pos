@@ -9,6 +9,7 @@ import { Swatch } from "@/components/Swatch";
 import { Area, Button, Check, cx, Failed, Field, IconButton, Input, LinkButton, Loading, Num, Page, Panel, Select, useFail } from "@/components/ui";
 import { api } from "@/lib/api";
 import { qty, rs } from "@/lib/format";
+import { shrink } from "@/lib/photo";
 import { useT } from "@/lib/i18n";
 import { useLookups, useRefresh, useSession } from "@/lib/session";
 import type { Product, Variant, Weave } from "@/lib/types";
@@ -20,25 +21,11 @@ type Row = { id?: number; size: string; color: string; color_hex: string; barcod
 type Form = Pick<Product, "name" | "style_code" | "gender" | "weave" | "unit" | "tax_mode" | "tax_rate"> & { category: string; brand: string; fabric: string; fit: string; hsn: string; description: string; is_active: boolean };
 const BLANK: Form = { name: "", style_code: "", gender: "men", weave: "plain", unit: "pcs", tax_mode: "apparel", tax_rate: 5, category: "", brand: "", fabric: "", fit: "", hsn: "", description: "", is_active: true };
 
-/** Phone photos are huge. A tile needs 1000 pixels, and small files keep the billing screen fast. */
-async function shrink(file: File): Promise<File> {
-  const img = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const k = Math.min(1, 1000 / Math.max(img.width, img.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(img, 0, 0, c.width, c.height);
-  const blob = await new Promise<Blob | null>((done) => c.toBlob(done, "image/jpeg", 0.85));
-  if (!blob) throw new Error("photo");
-  return new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" });
-}
-
 export default function ProductPage() {
   const { id } = useParams<{ id: string }>();
   const { senior } = useSession();
   const fresh = id === "new";
-  const r = useQuery({ queryKey: ["product", id], queryFn: () => api<Product>(`/products/${id}`), enabled: !fresh });
+  const r = useQuery({ queryKey: ["product", id], queryFn: () => api<Product>(`/products/${id}`), enabled: !fresh, refetchOnWindowFocus: false, refetchOnReconnect: false }); // a refetch would wipe a half-filled form
   if (!fresh && r.isPending) return <Loading />;
   if (r.error) return <Failed error={r.error} retry={() => r.refetch()} />;
   return senior ? <Editor key={r.dataUpdatedAt} p={fresh ? undefined : r.data} /> : <View p={r.data!} />;

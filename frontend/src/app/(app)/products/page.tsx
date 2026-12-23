@@ -14,7 +14,7 @@ import type { Page as P, Product } from "@/lib/types";
 
 export default function Products() {
   const t = useT();
-  const { senior } = useSession();
+  const { senior, can } = useSession();
   const look = useLookups();
   const [q, setQ] = useState("");
   const dq = useDeferredValue(q);
@@ -29,7 +29,7 @@ export default function Products() {
   const pic = (p: Product, c: string) => <Swatch colors={p.variants.map((v) => v.color_hex)} weave={p.weave} image={p.image} className={`${c} shrink-0 rounded-sm ring-1 ring-black/10`} />;
   const stock = (p: Product) => { const n = left(p); return <Tag tone={n <= 0 ? "bad" : p.variants.some((v) => v.stock <= (v.reorder_level ?? 0)) ? "warn" : "good"}>{n <= 0 ? t("Sold out") : `${qty(n)}${p.unit === "mtr" ? " m" : ""}`}</Tag>; };
   return (
-    <Page title={t("Products")} actions={senior && <><Button kind="line" onClick={() => setImp(true)}><Upload className="size-5" />{t("Import")}</Button><LinkButton href="/products/new"><Plus className="size-5" />{t("Add product")}</LinkButton></>}>
+    <Page title={t("Products")} actions={senior && <>{can("import") && <Button kind="line" onClick={() => setImp(true)}><Upload className="size-5" />{t("Import")}</Button>}<LinkButton href="/products/new"><Plus className="size-5" />{t("Add product")}</LinkButton></>}>
       <div className="mb-4 flex flex-wrap gap-2">
         <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder={t("Name, style code or barcode")} className="basis-full sm:max-w-md sm:basis-60" />
         <Select aria-label={t("Category")} className="min-w-36 flex-1 sm:max-w-52" value={cat} onChange={(e) => { setCat(e.target.value); setPage(1); }}><option value="">{t("All categories")}</option>{look.data?.categories.map((c) => <option key={c.id} value={c.id}>{t(c.name)}</option>)}</Select>

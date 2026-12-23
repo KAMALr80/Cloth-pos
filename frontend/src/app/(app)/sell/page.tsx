@@ -29,7 +29,7 @@ export default function Sell() {
   const [sale, setSale] = useState<Sale | null>(null);
   const refresh = useRefresh();
   if (sale) return <Done sale={sale} shop={settings} onNext={() => { setSale(null); refresh(); }} />;
-  if (!shift) return <div className="grid min-h-dvh place-items-center"><div className="w-full"><OpenRegister /><p className="text-center"><Back /></p></div></div>;
+  if (!shift) return <div className="grid min-h-full place-items-center"><div className="w-full"><OpenRegister /><p className="text-center"><Back /></p></div></div>;
   return <Counter onDone={(s) => { useCart.getState().clear(); setSale(s); }} />;
 }
 function Back() { const t = useT(); return <Link href="/" className="inline-flex min-h-11 items-center font-medium text-indigo hover:underline">{t("Back to home")}</Link>; }
@@ -112,7 +112,7 @@ function Counter({ onDone }: { onDone: (s: Sale) => void }) {
 
   const cartView = <CartView bill={bill} onEdit={setEdit} onCustomer={() => setOpen("customer")} onHold={hold} onPay={pay} held={held.data?.length ?? 0} onHeld={() => setOpen("held")} />;
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex h-full min-h-0 overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="border-b border-line bg-paper px-3 pt-2.5 md:px-4 md:pt-4">
           <div className="flex gap-1.5 md:gap-2">
@@ -282,7 +282,7 @@ function ExtraSheet({ bill, onClose }: { bill: ReturnType<typeof computeBill>; o
   const t = useT();
   const c = useCart();
   const fail = useFail();
-  const { settings, senior } = useSession();
+  const { settings, senior, can } = useSession();
   const look = useLookups();
   const [code, setCode] = useState(c.coupon?.code ?? "");
   const apply = () => api<Coupon>(`/coupons/check?code=${encodeURIComponent(code)}`).then((x) => {
@@ -294,8 +294,8 @@ function ExtraSheet({ bill, onClose }: { bill: ReturnType<typeof computeBill>; o
     <Sheet title={t("Discount, coupon, points")} onClose={onClose} footer={<Button size="lg" onClick={onClose}>{t("Done")}, {rs(bill.total)}</Button>}>
       <div className="space-y-5">
         <div><span className="mb-1 block text-[0.95rem] font-medium">{t("Discount on whole bill")}</span><DiscountBox type={c.disc_type} value={c.disc_value} onChange={(disc_type, disc_value) => c.set({ disc_type, disc_value })} />{!senior && <span className="mt-1 block text-sm text-soft">{t("You can give up to {n}%.", { n: settings.cashier_max_discount })}</span>}</div>
-        <div><span className="mb-1 block text-[0.95rem] font-medium">{t("Coupon")}</span>
-          <div className="flex gap-2"><Input aria-label={t("Coupon")} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} disabled={!!c.coupon} />{c.coupon ? <Button kind="line" onClick={() => { c.set({ coupon: null }); setCode(""); }}>{t("Remove")}</Button> : <Button kind="line" disabled={!code} onClick={apply}>{t("Apply")}</Button>}</div></div>
+        {can("coupons") && <div><span className="mb-1 block text-[0.95rem] font-medium">{t("Coupon")}</span>
+          <div className="flex gap-2"><Input aria-label={t("Coupon")} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} disabled={!!c.coupon} />{c.coupon ? <Button kind="line" onClick={() => { c.set({ coupon: null }); setCode(""); }}>{t("Remove")}</Button> : <Button kind="line" disabled={!code} onClick={apply}>{t("Apply")}</Button>}</div></div>}
         <div><span className="mb-1 block text-[0.95rem] font-medium">{t("Loyalty points")}</span>
           {!c.customer ? <p className="text-soft">{t("Add the customer to use points.")}</p> : max < settings.min_redeem_points ? <p className="text-soft">{t("{n} points. At least {m} are needed.", { n: c.customer.points, m: settings.min_redeem_points })}</p>
             : <div className="flex items-center gap-3"><Num aria-label={t("Loyalty points")} value={c.points || null} placeholder="0" onValue={(v) => c.set({ points: Math.min(max, Math.floor(v ?? 0)) })} /><Button kind="line" onClick={() => c.set({ points: max })}>{t("Use all {n}", { n: max })}</Button></div>}</div>

@@ -16,7 +16,8 @@ export async function api<T = unknown>(path: string, method: "GET" | "POST" | "P
   }
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && !location.pathname.startsWith("/login")) location.href = "/login";
+    const door = path.startsWith("/admin") ? "/admin/login" : "/login";
+    if (res.status === 401 && !location.pathname.startsWith(door)) location.href = door;
     const errors = data?.errors ?? {};
     const first = (Object.values(errors)[0] as string[] | undefined)?.[0];
     const fallback = res.status >= 500 ? "The shop server had a problem. Nothing was saved, please try again." : "This could not be done.";

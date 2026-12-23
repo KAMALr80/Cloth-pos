@@ -8,6 +8,8 @@
 | Backend | Laravel 13 (PHP 8.3) JSON API |
 | Database | MySQL 8 |
 
+Made to be **sold to many shops**: every shop has its own login and its own MySQL database, and works as long as its subscription runs. You control that from `/admin`.
+
 One layout for phone, tablet and laptop. Hindi and English, switched with one button.
 
 ## क्या-क्या है / Features
@@ -24,6 +26,24 @@ One layout for phone, tablet and laptop. Hindi and English, switched with one bu
 - **Reports:** sales and profit, best sellers by category, size and colour, GST by rate and HSN, staff commission, slow stock. CSV export.
 - **Staff:** owner, manager and cashier, each with their own limits, and an activity log.
 
+## सब्सक्रिप्शन कैसे चलता है / Subscriptions
+
+1. **You (admin)** open `/admin` > Settings and add your UPI ID or a picture of your QR code, and your mobile number. Set names, prices and features under Plans.
+2. **A shop** signs up at `/signup`, tries the software free for some days, opens **Subscription**, chooses a plan, scans the QR code, pays and sends the UPI reference number (UTR).
+3. **The shop calls you.** You see the payment in `/admin`, look for the same UTR in your bank app, and press **Money came, start it**.
+4. **You decide** how many days, which features, how many logins and how many products. The shop's screen opens by itself.
+
+Paying alone never opens anything: only your approval does. The software cannot see your bank account, so always check the UTR there. One UTR is accepted once.
+
+| State | What the shop can do |
+|---|---|
+| Free trial, Active | Everything in its plan |
+| Payment late | Works for some extra days (Settings), with a warning |
+| Ended | Sees and prints everything, but makes no new bills |
+| Not started, Stopped | Only the subscription page or your message |
+
+You see how much a shop uses the software, never its sales figures or customers.
+
 GST on clothes is chosen per piece: 5% up to ₹2,500 before GST and 18% above. The limits are in Settings. Confirm rates and HSN codes with your accountant.
 
 ## Install
@@ -37,7 +57,7 @@ You need PHP 8.3+ (with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`), Compose
 ```sql
 CREATE DATABASE clothpos CHARACTER SET utf8mb4;
 CREATE USER 'clothpos'@'127.0.0.1' IDENTIFIED BY 'your-password';
-GRANT ALL ON clothpos.* TO 'clothpos'@'127.0.0.1';
+GRANT ALL ON `clothpos%`.* TO 'clothpos'@'127.0.0.1';
 ```
 
 ```bash
@@ -45,7 +65,8 @@ cd backend
 cp .env.example .env          # write the MySQL password in DB_PASSWORD
 composer install --no-dev
 php artisan key:generate
-php artisan migrate --force
+php artisan pos:migrate
+php artisan pos:admin          # your own admin login
 php artisan serve             # http://127.0.0.1:8000
 
 cd ../frontend                # in a second terminal
@@ -56,7 +77,11 @@ npm start                     # http://localhost:3000
 
 **Docker:** `cp .env.example .env`, fill it in, then `docker compose up -d --build`.
 
-Open http://localhost:3000. The first screen makes the owner login. Tick **Add sample products and bills** there to try the software with two months of made-up trade. Use an empty database for the real shop.
+Your panel is http://localhost:3000/admin. Shops use http://localhost:3000 and make their account with **Make an account**. To look around first: `php artisan pos:demo` adds a shop with two months of made-up trade.
+
+**After an update** run `php artisan pos:migrate`. It upgrades the main database and every shop.
+
+**From the first, one-shop version:** as MySQL root run ``GRANT ALL ON `clothpos%`.* TO 'clothpos'@'127.0.0.1';`` then `php artisan pos:migrate`, `php artisan pos:admin` and `php artisan pos:adopt clothpos <owner's mobile>`. All data, usernames and passwords stay.
 
 ## Phone and tablet
 
@@ -69,16 +94,18 @@ Put both parts behind https, set `SESSION_SECURE_COOKIE=true` in `backend/.env`,
 ## Look after it
 
 ```bash
-mysqldump -u clothpos -p clothpos > backup-$(date +%F).sql   # daily; keep a copy outside the shop
-php artisan pos:password owner                               # forgotten password
+# daily, all shops; keep a copy on another computer
+mysqldump -u clothpos -p --databases $(mysql -u clothpos -p -N -e "show databases like 'clothpos%'") > backup-$(date +%F).sql
+php artisan pos:password <shop-code> <username>     # a shop user's forgotten password
+php artisan pos:admin admin                         # your own forgotten password
 ```
 
-Product photos are in `backend/storage/app/private/products`. Back them up too.
+Photos and payment screenshots are in `backend/storage/app/private`. Back them up too.
 
 ## Tests
 
 ```sql
-CREATE DATABASE clothpos_test; GRANT ALL ON clothpos_test.* TO 'clothpos'@'127.0.0.1';
+CREATE DATABASE clothpos_test;
 ```
 
 ```bash
@@ -89,7 +116,8 @@ cd backend && composer install && php artisan test
 
 - `backend/app/Services/Bill.php`: every calculation on a bill, in whole paise. `frontend/src/lib/bill.ts` is the same arithmetic for the screen. Change both together; the API refuses a bill whose total differs.
 - `backend/app/Services/SaleService.php`, `ReturnService.php`, `Stock.php`: billing, returns and stock, each in one MySQL transaction with row locks.
+- `backend/app/Services/Tenancy.php`: opens the database of the shop that is logged in. `Subscriptions.php`: approving and extending.
 - `backend/routes/api.php`: all API addresses and who may use them.
-- `frontend/src/app/(app)`: one folder per screen. `frontend/src/lib/hi.ts`: Hindi text.
+- `frontend/src/app/(app)`: one folder per screen; `frontend/src/app/admin` is the seller's panel. `frontend/src/lib/hi.ts`: Hindi text.
 
 Shortcuts on the billing screen: **F2** search, **F8** hold, **F9** payment.

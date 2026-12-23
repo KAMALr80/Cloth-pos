@@ -12,7 +12,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // The login token lives in an httpOnly cookie, so page scripts can never read it.
-        Sanctum::getAccessTokenFromRequestUsing(fn (Request $r) => $r->bearerToken() ?? $r->cookie(self::COOKIE));
+        // The login token lives in an httpOnly cookie, so page scripts can never read it. It reads "shop id:token".
+        Sanctum::getAccessTokenFromRequestUsing(fn (Request $r) => explode(':', (string) $r->cookie(self::COOKIE), 2)[1] ?? null);
     }
 }

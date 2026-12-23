@@ -8,7 +8,9 @@ services:
       MYSQL_USER: clothpos
       MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
-    volumes: [mysql_data:/var/lib/mysql]
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql-init.sql:/docker-entrypoint-initdb.d/grants.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uclothpos -p$$MYSQL_PASSWORD"]
       interval: 5s
@@ -23,6 +25,8 @@ services:
       DB_DATABASE: clothpos
       DB_USERNAME: clothpos
       DB_PASSWORD: ${DB_PASSWORD}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
     volumes: [photos:/app/storage/app]
     depends_on:
       mysql: { condition: service_healthy }

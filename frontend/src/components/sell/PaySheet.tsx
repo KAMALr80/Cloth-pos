@@ -40,7 +40,7 @@ export function PaySheet({ bill, onClose, onDone, onStale }: { bill: ReturnType<
 
   useEffect(() => {
     if (way !== "upi" || !settings.upi_id || !(amt > 0)) return;
-    const url = `upi://pay?pa=${encodeURIComponent(settings.upi_id)}&pn=${encodeURIComponent(settings.shop_name)}&am=${amt.toFixed(2)}&cu=INR`;
+    const url = `upi://pay?pa=${settings.upi_id}&pn=${encodeURIComponent(settings.shop_name)}&am=${amt.toFixed(2)}&cu=INR`;
     QR.toDataURL(url, { width: 440, margin: 1, color: { dark: "#17223b" } }).then(setQr);
   }, [way, amt, settings]);
 

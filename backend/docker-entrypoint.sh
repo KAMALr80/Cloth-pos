@@ -9,7 +9,8 @@ if [ -z "$APP_KEY" ] && ! grep -q '^APP_KEY=base64' .env; then
 fi
 
 php artisan pos:wait-db
-php artisan migrate --force
+php artisan pos:migrate
+php artisan pos:admin
 php artisan config:cache
 php artisan route:cache
 

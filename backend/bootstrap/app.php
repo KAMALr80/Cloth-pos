@@ -1,7 +1,11 @@
 <?php
 
+use App\Http\Middleware\AdminOnly;
 use App\Http\Middleware\CastNumbers;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\InShop;
+use App\Http\Middleware\Subscribed;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,7 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['role' => EnsureRole::class]);
+        $middleware->alias(['role' => EnsureRole::class, 'shop' => InShop::class, 'subscribed' => Subscribed::class, 'admin' => AdminOnly::class]);
+        // The shop's database must be open before the login is checked in it.
+        $middleware->prependToPriorityList(AuthenticatesRequests::class, InShop::class);
         $middleware->appendToGroup('api', CastNumbers::class);
         $middleware->redirectGuestsTo(fn () => null);
     })

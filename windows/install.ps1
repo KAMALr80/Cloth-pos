@@ -25,7 +25,7 @@ $p->exec('CREATE DATABASE IF NOT EXISTS clothpos CHARACTER SET utf8mb4 COLLATE u
 foreach (['localhost', '127.0.0.1'] as $h) {
     $p->exec("CREATE USER IF NOT EXISTS 'clothpos'@'$h' IDENTIFIED BY $pw");
     $p->exec("ALTER USER 'clothpos'@'$h' IDENTIFIED BY $pw");
-    $p->exec("GRANT ALL PRIVILEGES ON clothpos.* TO 'clothpos'@'$h'");
+    $p->exec("GRANT ALL PRIVILEGES ON `clothpos%`.* TO 'clothpos'@'$h'");
 }
 '@)
     try { & php $tmp; $ok = $LASTEXITCODE -eq 0 } finally { Remove-Item $tmp -Force; Remove-Item Env:ROOT_PW }
@@ -36,8 +36,9 @@ foreach (['localhost', '127.0.0.1'] as $h) {
 Set-Location "$root\backend"
 Run "composer" @("install", "--no-dev", "--optimize-autoloader", "--no-interaction")
 if ([IO.File]::ReadAllText($envFile) -match '(?m)^APP_KEY=\s*$') { Run "php" @("artisan", "key:generate", "--force") }
-Run "php" @("artisan", "migrate", "--force")
+Run "php" @("artisan", "pos:migrate")
+if ((& php artisan pos:has-admin) -notmatch "yes") { Write-Host "Now make your own admin login (for you, the seller of the software)."; Run "php" @("artisan", "pos:admin") }
 Set-Location "$root\frontend"
 Run "npm.cmd" @("ci", "--no-audit", "--no-fund")
 Run "npm.cmd" @("run", "build")
-Write-Host "Ready. Start the shop with windows\start.bat" -ForegroundColor Green
+Write-Host "Ready. Start with windows\start.bat. Your panel: http://localhost:3000/admin" -ForegroundColor Green

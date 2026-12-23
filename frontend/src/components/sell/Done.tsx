@@ -20,7 +20,7 @@ export function Done({ sale, shop, onNext }: { sale: Sale; shop: Settings; onNex
   const next = useRef<HTMLButtonElement>(null);
   useEffect(() => { next.current?.focus(); }, []);
   return (
-    <div className="grid min-h-dvh place-items-center bg-paper p-5">
+    <div className="grid min-h-full place-items-center bg-paper p-5">
       <div className="w-full max-w-sm">
         <span className="grid size-14 place-items-center rounded-full bg-neem text-white"><Check className="size-8" strokeWidth={3} /></span>
         <h1 className="mt-4 text-3xl">{t("Bill saved")}</h1>

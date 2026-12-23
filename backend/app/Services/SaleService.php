@@ -42,6 +42,11 @@ class SaleService
     {
         return DB::transaction(function () use ($in) {
             if ($old = Sale::where('client_uuid', $in['client_uuid'])->first()) {
+                // Same bill sent again: give back the saved one. Changed since then: it must not vanish silently.
+                if (Bill::paise($old->total) !== Bill::paise($in['expected_total']) || abs((float) $old->items()->sum('qty') - array_sum(array_column($in['items'], 'qty'))) > 0.001) {
+                    self::fail('saved', 'This bill was already saved.');
+                }
+
                 return $old;
             }
             $user = auth()->user();

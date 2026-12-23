@@ -57,7 +57,9 @@ echo "Database clothpos and its own user are ready\n";
 }
 
 Say "3. Installing the backend (Laravel)" "Cyan"
+StopOurs
 Set-Location "$root\backend"
+Remove-Item "$root\backend\bootstrap\cache\config.php", "$root\backend\bootstrap\cache\routes-v7.php" -ErrorAction SilentlyContinue
 Run "composer" @("install", "--no-dev", "--optimize-autoloader", "--no-interaction", "--no-progress")
 if ([IO.File]::ReadAllText($envFile) -match '(?m)^APP_KEY=\s*$') { Run $php @("artisan", "key:generate", "--force") }
 Run $php @("artisan", "pos:migrate")

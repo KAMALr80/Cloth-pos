@@ -62,6 +62,7 @@ export function PaySheet({ bill, onClose, onDone, onStale }: { bill: ReturnType<
     } catch (e) {
       fail(e as Error);
       if ((e as { errors?: object }).errors && ("expected_total" in (e as { errors: object }).errors || "stock" in (e as { errors: object }).errors)) onStale();
+      if ((e as { errors?: object }).errors && "saved" in (e as { errors: object }).errors) { useCart.getState().clear(); onStale(); }
       lock.current = false; setBusy(false);
     }
   };

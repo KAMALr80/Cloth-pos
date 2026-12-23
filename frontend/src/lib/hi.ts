@@ -871,4 +871,5 @@ export const hi: Record<string, string> = {
   "The subscription has not started yet.": "सब्सक्रिप्शन अभी शुरू नहीं हुआ है।",
   "Your plan does not include this.": "यह आपके प्लान में नहीं है।",
   "Your subscription has ended. Renew it to keep working.": "आपका सब्सक्रिप्शन खत्म हो गया है। काम जारी रखने के लिए आगे बढ़ाएँ।",
+  "This bill was already saved.": "यह बिल पहले ही सेव हो चुका है।",
 };

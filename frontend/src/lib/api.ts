@@ -21,7 +21,7 @@ export async function api<T = unknown>(path: string, method: "GET" | "POST" | "P
     const errors = data?.errors ?? {};
     const first = (Object.values(errors)[0] as string[] | undefined)?.[0];
     const fallback = res.status >= 500 ? "The shop server had a problem. Nothing was saved, please try again." : "This could not be done.";
-    throw new ApiError(first ?? (res.status < 500 && data?.message) ?? fallback, res.status, errors);
+    throw new ApiError(first || (res.status < 500 && data?.message) || fallback, res.status, errors);
   }
   return data as T;
 }

@@ -75,9 +75,12 @@ class Demo
         $start = $end->copy()->subDays(60)->setTime(9, 30);
         try {
             Carbon::setTestNow($start);
-            self::stock();
-            self::people();
-            self::trade($start, $end, $staff);
+            // One write to disk at the end instead of thousands: many times faster on an ordinary hard disk.
+            DB::transaction(function () use ($start, $end, $staff) {
+                self::stock();
+                self::people();
+                self::trade($start, $end, $staff);
+            });
         } finally {
             Carbon::setTestNow();
         }

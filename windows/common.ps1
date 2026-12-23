@@ -44,3 +44,20 @@ function StartMySql {
     foreach ($i in 1..30) { if (Listening 3306) { return }; Start-Sleep 1 }
     Fail "MySQL did not start. Open the XAMPP Control Panel and look at its MySQL log."
 }
+
+# Stops only programs that were started from this folder
+function StopOurs {
+    $me = $root.ToLower()
+    Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='php.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.ToLower().Contains($me) } | ForEach-Object {
+        Say "Stopping the running copy ($($_.Name) $($_.ProcessId))"
+        Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+    }
+}
+# XAMPP leaves PHP's code cache off, and then every request reads all of Laravel again
+function FastPhp($php) {
+    $a = @("-d", "opcache.enable=1", "-d", "opcache.enable_cli=1", "-d", "opcache.memory_consumption=128", "-d", "opcache.max_accelerated_files=20000")
+    $has = ((& $php -m) -join "`n") -match "Zend OPcache"
+    $dll = Join-Path (Split-Path -Parent $php) "ext\php_opcache.dll"
+    if (-not $has -and (Test-Path $dll)) { $a = @("-d", "zend_extension=$dll") + $a }
+    return $a
+}

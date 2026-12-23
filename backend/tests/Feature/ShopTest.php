@@ -106,6 +106,7 @@ class ShopTest extends TestCase
         $a = $this->bill([['variant_id' => $v->id, 'qty' => 1]], 1000, $id)->json('id');
         $this->assertEquals($a, $this->bill([['variant_id' => $v->id, 'qty' => 1]], 1000, $id)->json('id'));
         $this->assertEquals(9, $v->fresh()->stock);
+        $this->bill([['variant_id' => $v->id, 'qty' => 2]], 2000, $id)->assertJsonValidationErrors('saved'); // changed after it was saved
     }
 
     public function test_cashier_limits(): void

@@ -69,8 +69,8 @@ Artisan::command('pos:admin {username?}', function (?string $username = null) {
 
 Artisan::command('pos:has-admin', fn () => $this->line(Admin::exists() ? 'yes' : 'no'))->purpose('Used by the installer');
 
-Artisan::command('pos:demo', function () {
-    $password = Str::password(10, symbols: false);
+Artisan::command('pos:demo {--password=}', function () {
+    $password = $this->option('password') ?: Str::password(10, symbols: false);
     $shop = Tenancy::create(['shop_name' => 'Thaan Cloth House', 'name' => 'Owner', 'phone' => '9'.random_int(100000000, 999999999), 'username' => 'owner', 'password' => $password, 'demo' => true], 30);
     $this->info("Demo shop is ready. Shop code: {$shop->code}, username: owner, password: $password");
 

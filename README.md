@@ -50,7 +50,7 @@ GST on clothes is chosen per piece: 5% up to ₹2,500 before GST and 18% above. 
 
 You need PHP 8.3+ (with `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`), Composer, Node.js 22 and MySQL 8.
 
-**Windows:** double-click `windows\install.bat` once, then `windows\start.bat` every day.
+**Windows:** double-click `windows\install.bat` once, then `windows\start.bat` every day. It finds XAMPP by itself and also starts its MySQL (tested with MariaDB 10.11 too). XAMPP's PHP must be 8.3 or newer. To only look around, use `windows\demo.bat`: it adds a test admin and a demo shop and writes their logins to `windows\demo-login.txt`.
 
 **Linux or Mac:**
 

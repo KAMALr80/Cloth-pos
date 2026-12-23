@@ -1,25 +1,36 @@
-# Installs or updates Thaan POS on Windows. Needs PHP 8.3+, Composer, Node.js 22 and MySQL 8.
+# Installs or updates Thaan POS on Windows, with XAMPP's MySQL or any MySQL 8.
+# -Demo: also makes a test admin and a demo shop, writes their logins to windows\demo-login.txt, and starts everything.
+param([switch]$Demo)
 $ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
+. "$PSScriptRoot\common.ps1"
+Set-Content -Path $log -Value "Thaan POS install, $(Get-Date)" -Encoding UTF8
 $envFile = "$root\backend\.env"
-function Fail($t) { Write-Host "ERROR: $t" -ForegroundColor Red; exit 1 }
-function Run($exe, $a) { & $exe @a; if ($LASTEXITCODE -ne 0) { Fail "$exe $($a -join ' ')" } }
 
-foreach ($c in "php", "composer", "node") { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { Fail "'$c' was not found. Install it and open a new window." } }
-if ([version](& php -r "echo PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;") -lt [version]"8.3") { Fail "PHP 8.3 or newer is needed." }
-$mods = (& php -m) -join "`n"
-foreach ($m in "pdo_mysql", "mbstring", "openssl", "fileinfo") { if ($mods -notmatch "(?im)^$m$") { Fail "Turn on 'extension=$m' in $(& php -r 'echo php_ini_loaded_file();')" } }
+Say "1. Checking PHP, Composer, Node.js and MySQL" "Cyan"
+$php = UsePhp
+Say "Using $php"
+$mods = (& $php -m) -join "`n"
+foreach ($m in "pdo_mysql", "mbstring", "openssl", "fileinfo", "curl") { if ($mods -notmatch "(?im)^$m\s*$") { Fail "Turn on 'extension=$m' in $(& $php -r 'echo php_ini_loaded_file();') and run this again." } }
+if (-not (Get-Command composer -ErrorAction SilentlyContinue)) { Fail "Composer was not found. Install it from https://getcomposer.org/download/ and open a new window." }
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Fail "Node.js was not found. Install version 22 from https://nodejs.org/" }
+$node = & node -p "process.versions.node"
+Say "Node.js $node"
+if ([version]$node -lt [version]"20.9") { Fail "Node.js $node is too old. Install version 22 from https://nodejs.org/" }
+StartMySql
 
 if (-not (Test-Path $envFile)) {
-    Write-Host "MySQL must be running. The database and its own user are made now."
-    $sec = Read-Host "MySQL root password (press Enter if there is none)" -AsSecureString
-    $env:ROOT_PW = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+    Say "2. Making the database" "Cyan"
     $b = New-Object byte[] 18; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
     $env:NEW_PW = [Convert]::ToBase64String($b) -replace '[+/=]', 'x'
     $tmp = Join-Path $env:TEMP "thaan-db.php"
     [IO.File]::WriteAllText($tmp, @'
 <?php
-$p = new PDO('mysql:host=127.0.0.1;port=3306', 'root', getenv('ROOT_PW') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+try {
+    $p = new PDO('mysql:host=127.0.0.1;port=3306', 'root', getenv('ROOT_PW') ?: '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+} catch (PDOException $e) {
+    exit(2);
+}
+echo 'MySQL ', $p->query('SELECT VERSION()')->fetchColumn(), "\n";
 $pw = $p->quote(getenv('NEW_PW'));
 $p->exec('CREATE DATABASE IF NOT EXISTS clothpos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 foreach (['localhost', '127.0.0.1'] as $h) {
@@ -27,18 +38,57 @@ foreach (['localhost', '127.0.0.1'] as $h) {
     $p->exec("ALTER USER 'clothpos'@'$h' IDENTIFIED BY $pw");
     $p->exec("GRANT ALL PRIVILEGES ON `clothpos%`.* TO 'clothpos'@'$h'");
 }
+echo "Database clothpos and its own user are ready\n";
 '@)
-    try { & php $tmp; $ok = $LASTEXITCODE -eq 0 } finally { Remove-Item $tmp -Force; Remove-Item Env:ROOT_PW }
-    if (-not $ok) { Fail "Could not log in to MySQL as root." }
+    try {
+        $env:ROOT_PW = "" # XAMPP's root has no password until somebody sets one
+        $out = & $php $tmp; $code = $LASTEXITCODE
+        if ($code -eq 2) {
+            $sec = Read-Host "MySQL root password" -AsSecureString
+            $env:ROOT_PW = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+            $out = & $php $tmp; $code = $LASTEXITCODE
+        }
+    } finally { Remove-Item $tmp -Force; Remove-Item Env:ROOT_PW -ErrorAction SilentlyContinue }
+    $out | ForEach-Object { Say "$_" }
+    if ($code -eq 2) { Fail "MySQL did not accept the root password." }
+    if ($code -ne 0) { Fail "The database could not be made." }
     $t = [IO.File]::ReadAllText("$root\backend\.env.example") -replace '(?m)^DB_PASSWORD=.*$', "DB_PASSWORD=$env:NEW_PW"
     [IO.File]::WriteAllText($envFile, $t)
 }
+
+Say "3. Installing the backend (Laravel)" "Cyan"
 Set-Location "$root\backend"
-Run "composer" @("install", "--no-dev", "--optimize-autoloader", "--no-interaction")
-if ([IO.File]::ReadAllText($envFile) -match '(?m)^APP_KEY=\s*$') { Run "php" @("artisan", "key:generate", "--force") }
-Run "php" @("artisan", "pos:migrate")
-if ((& php artisan pos:has-admin) -notmatch "yes") { Write-Host "Now make your own admin login (for you, the seller of the software)."; Run "php" @("artisan", "pos:admin") }
+Run "composer" @("install", "--no-dev", "--optimize-autoloader", "--no-interaction", "--no-progress")
+if ([IO.File]::ReadAllText($envFile) -match '(?m)^APP_KEY=\s*$') { Run $php @("artisan", "key:generate", "--force") }
+Run $php @("artisan", "pos:migrate")
+
+Say "4. Building the frontend (Next.js). This takes a few minutes" "Cyan"
+if (Test-Path $portFile) { $api, $web = Get-Content $portFile } else {
+    $api = FreePort @(8000, 8010, 8020, 8030); $web = FreePort @(3000, 3010, 3020, 3030)
+    Set-Content $portFile @($api, $web)
+}
+Say "API on port $api, website on port $web"
+$env:API_URL = "http://127.0.0.1:$api"; $env:NEXT_TELEMETRY_DISABLED = "1"
 Set-Location "$root\frontend"
 Run "npm.cmd" @("ci", "--no-audit", "--no-fund")
 Run "npm.cmd" @("run", "build")
-Write-Host "Ready. Start with windows\start.bat. Your panel: http://localhost:3000/admin" -ForegroundColor Green
+
+Set-Location "$root\backend"
+$has = (& $php artisan pos:has-admin) -join ""
+if ($Demo) {
+    $login = Join-Path $PSScriptRoot "demo-login.txt"
+    if (-not (Test-Path $login)) {
+        Say "5. Adding a test admin and a demo shop" "Cyan"
+        $pw = "Demo" + (Get-Random -Minimum 100000 -Maximum 999999)
+        if ($has -notmatch "yes") { $env:ADMIN_USERNAME = "admin"; $env:ADMIN_PASSWORD = $pw; Run $php @("artisan", "pos:admin"); Remove-Item Env:ADMIN_PASSWORD }
+        & $php artisan pos:demo --password=$pw | Out-Null
+        if ($LASTEXITCODE -ne 0) { Fail "The demo shop could not be made." }
+        Set-Content $login @("Test logins for this computer only. Change them before real use.", "", "Admin:  http://localhost:$web/admin   username admin   password $pw", "Shop:   http://localhost:$web/login   shop code thaan-cloth-house   username owner   password $pw")
+    }
+    Say "Logins are in windows\demo-login.txt" "Green"
+} elseif ($has -notmatch "yes") {
+    Write-Host "Now make your own admin login (for you, the seller of the software)."
+    & $php artisan pos:admin
+}
+Say "READY" "Green"
+if ($Demo) { & "$PSScriptRoot\start.ps1" } else { Write-Host "Start with windows\start.bat. Your panel: http://localhost:$web/admin" }
